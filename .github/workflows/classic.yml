@@ -34,6 +34,9 @@ jobs:
             Pods/Pods.xcodeproj/project.pbxproj \
             Dependencies/Roxas/Roxas.xcodeproj/project.pbxproj \
             Dependencies/AltSign/Dependencies/corecrypto/config/corecrypto.xcconfig
+          # Keep this newer Clang diagnostic visible without making it fatal.
+          printf '\n%s\n' 'OTHER_CFLAGS = $(inherited) -Wno-error=implicit-int-conversion-on-negation' \
+            >> Dependencies/AltSign/Dependencies/corecrypto/config/corecrypto.xcconfig
           xcodebuild -workspace AltStore.xcworkspace -scheme AltStore \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/build" \
