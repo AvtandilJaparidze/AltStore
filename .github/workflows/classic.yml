@@ -53,7 +53,8 @@ jobs:
             test "$(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist")" = "$identifier"
             test ! -e "$bundle/embedded.mobileprovision"
             codesign --force --sign - --timestamp=none --entitlements "$entitlements" "$bundle"
-            codesign -d --entitlements - "$bundle" > "$RUNNER_TEMP/actual.plist"
+            codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/actual.plist"
+            plutil -lint "$RUNNER_TEMP/actual.plist"
             python3 - "$entitlements" "$RUNNER_TEMP/actual.plist" <<'PY'
           import plistlib, sys
           expected, actual = (plistlib.load(open(p, 'rb')) for p in sys.argv[1:])
