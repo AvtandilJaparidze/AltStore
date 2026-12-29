@@ -9,6 +9,7 @@ on:
         options:
           - xcode-27
           - macos-26
+          - macos-26-intel
 permissions:
   contents: read
 
