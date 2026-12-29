@@ -19,6 +19,11 @@ jobs:
       - name: Build Release for iOS
         run: |
           xcodebuild -version
+          # Xcode 27 requires iOS 15 or later. Keep the app's 17.4 target intact.
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = (12|14)\.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' \
+            Pods/Pods.xcodeproj/project.pbxproj \
+            Dependencies/Roxas/Roxas.xcodeproj/project.pbxproj \
+            Dependencies/AltSign/Dependencies/corecrypto/corecrypto.xcodeproj/project.pbxproj
           xcodebuild -workspace AltStore.xcworkspace -scheme AltStore \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/build" \
