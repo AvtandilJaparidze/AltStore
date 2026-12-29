@@ -1,0 +1,56 @@
+name: Build AltStore Classic IPA
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Apply rileytestut/AltSign#68 (eb591ecc)
+        run: git -C Dependencies/AltSign apply "$GITHUB_WORKSPACE/.github/altsign-68.patch"
+
+      - name: Build Release for iOS
+        run: |
+          xcodebuild -version
+          xcodebuild -workspace AltStore.xcworkspace -scheme AltStore \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Package for re-signing
+        run: |
+          mkdir Payload
+          app=Payload/AltStore.app
+          ditto "$RUNNER_TEMP/build/Build/Products/Release-iphoneos/AltStore.app" "$app"
+          # Ad hoc signatures carry the original entitlement plists without a certificate.
+          prepare() {
+            local bundle="$1" identifier="$2" entitlements="$3"
+            test "$(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist")" = "$identifier"
+            test ! -e "$bundle/embedded.mobileprovision"
+            codesign --force --sign - --timestamp=none --entitlements "$entitlements" "$bundle"
+            codesign -d --entitlements - "$bundle" > "$RUNNER_TEMP/actual.plist"
+            python3 - "$entitlements" "$RUNNER_TEMP/actual.plist" <<'PY'
+          import plistlib, sys
+          expected, actual = (plistlib.load(open(p, 'rb')) for p in sys.argv[1:])
+          assert expected == actual, (expected, actual)
+          PY
+          }
+          prepare "$app"/PlugIns/*.appex com.rileytestut.AltStore.AltWidget AltWidget/AltWidgetExtension.entitlements
+          prepare "$app" com.rileytestut.AltStore AltStore/AltStore.entitlements
+          ditto -c -k --keepParent --norsrc Payload AltStore.ipa
+          unzip -tq AltStore.ipa
+          shasum -a 256 AltStore.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AltStore-Classic
+          path: AltStore.ipa
+          if-no-files-found: error
+          compression-level: 0
